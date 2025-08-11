@@ -1,0 +1,17 @@
+[project]
+name = "fs-to-text"
+version = "0.1.0"
+description = "Convert filesystem structures to text representations."
+authors = [{ name = "Luke Craig", email = "lacraig3@gmail.com" }]
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = [
+    "repo-to-text @ git+https://github.com/rehosting/repo-to-text.git"
+]
+
+[project.scripts]
+fs-to-text = "fs_to_text.__main__:main"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
