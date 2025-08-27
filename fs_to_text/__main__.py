@@ -5,7 +5,7 @@ import tempfile
 import shutil
 import subprocess
 import hashlib
-from repo_to_text.core.core import save_repo_to_text
+from .save import save_repo_to_text
 
 def get_all_file_types(work_dir):
     file_types = {}
@@ -85,7 +85,7 @@ def decompile_elf_files(elf_files, work_dir):
             batch = unique_elfs[i:i+batch_size]
             try:
                 subprocess.run([
-                    "qlyz", "decompile", "--out", decomp_dir, *batch
+                    "qlyz", "decompile", "--out", decomp_dir, "--jobs", str(10), *batch
                 ], check=True)
                 for elf_path in batch:
                     decompiled_path = os.path.join(
@@ -110,6 +110,7 @@ def main():
     parser = argparse.ArgumentParser(description="Convert a filesystem structure to a text representation.")
     parser.add_argument("filesystem", help="Path to the root of the filesystem to convert.")
     parser.add_argument("-o", "--output", help="Output file name (default: <filesystem>.txt)")
+    parser.add_argument("-i", "--in-place", action="store_true", help="Edit the directory in place (if input is a directory)")
     args = parser.parse_args()
 
     fs_path = args.filesystem
@@ -119,14 +120,21 @@ def main():
         fs_name = os.path.basename(os.path.normpath(fs_path))
         output_file = f"{fs_name}.txt"
 
-    temp_dir = tempfile.mkdtemp()
-    try:
+    # Determine working directory
+    use_in_place = args.in_place and os.path.isdir(fs_path)
+    if use_in_place:
+        work_dir = fs_path
+        temp_dir = None
+    else:
+        temp_dir = tempfile.mkdtemp()
         extract_or_copy_to_workdir(fs_path, temp_dir)
         work_dir = temp_dir
+
+    try:
         print(f"Working directory: {work_dir}")
         print(f"Output file: {output_file}")
 
-        replace_symlinks_with_text(work_dir)
+        # replace_symlinks_with_text(work_dir)
 
         file_types = get_all_file_types(work_dir)
         elf_files = [path for path, ftype in file_types.items() if "ELF" in ftype]
@@ -139,14 +147,16 @@ def main():
             output_dir=None,
             to_stdout=False,
             cli_ignore_patterns=None,
-            skip_binary=True
+            skip_binary=True,
+            output_json=True,
         )
         # Move or rename the output file if needed
         default_output = os.path.join(work_dir, os.path.basename(work_dir) + '.txt')
         if os.path.exists(default_output) and default_output != output_file:
             shutil.move(default_output, output_file)
     finally:
-        shutil.rmtree(temp_dir)
+        if temp_dir:
+            shutil.rmtree(temp_dir)
 
 if __name__ == "__main__":
     main()
